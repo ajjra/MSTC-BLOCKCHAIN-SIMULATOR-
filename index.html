@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MST Blockchain (PoSA) Live Simulator</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --panel: #131c31;
+      --card: #070c17;
+      --border: #263554;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --ok: #22c55e;
+      --warn: #eab308;
+      --bad: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 18px;
+      font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    .wrap { max-width: 1240px; margin: 0 auto; }
+    h1 { margin: 0 0 8px; color: var(--accent); text-align: center; }
+    .note {
+      background: rgba(234, 179, 8, 0.12);
+      border: 1px solid var(--warn);
+      color: #fde68a;
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      text-align: center;
+      margin-bottom: 14px;
+    }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .stat {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+    }
+    .stat .k { font-size: 12px; color: var(--muted); }
+    .stat .v { font-size: 18px; font-weight: 700; margin-top: 4px; color: var(--accent); }
+    .grid {
+      display: grid;
+      grid-template-columns: 350px 1fr;
+      gap: 18px;
+    }
+    @media (max-width: 920px) { .grid { grid-template-columns: 1fr; } }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+    }
+    label { display: block; margin-top: 10px; font-size: 12px; color: var(--muted); }
+    input, select, button {
+      width: 100%;
+      padding: 9px 10px;
+      margin-top: 5px;
+      border-radius: 6px;
+      border: 1px solid #334155;
+      background: var(--card);
+      color: var(--text);
+      font-size: 14px;
+    }
+    button { border: none; font-weight: 600; cursor: pointer; background: #0284c7; }
+    button:hover { background: #0369a1; }
+    button.go { background: #16a34a; }
+    button.go:hover { background: #15803d; }
+    button.danger { background: #dc2626; }
+    button.danger:hover { background: #b91c1c; }
+    .validators {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .val {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      font-size: 12px;
+    }
+    .val.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+    .chain {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      max-height: 68vh;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+    .block {
+      background: var(--card);
+      border: 2px solid var(--ok);
+      border-radius: 8px;
+      padding: 12px;
+    }
+    .block.bad { border-color: var(--bad); background: #380808; }
+    .top {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 6px;
+      margin-bottom: 8px;
+      font-weight: 600;
+      color: var(--accent);
+      font-size: 13px;
+    }
+    .tag {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      background: #14532d;
+      color: #86efac;
+    }
+    .tag.bad { background: #7f1d1d; color: #fca5a5; }
+    .hash {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      color: var(--muted);
+      word-break: break-all;
+      margin-top: 4px;
+    }
+    .inline { width: 120px; display: inline-block; padding: 3px 6px; margin: 0 4px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>MST Blockchain (PoSA) Live Simulator</h1>
+    <div class="note">
+      Conceptual simulator for PoSA block proposal, BLS attestation, finality, and chain integrity. Not connected to live mainnet RPC or real MSTC balances.
+    </div>
+
+    <div class="stats">
+      <div class="stat"><div class="k">Consensus</div><div class="v">PoSA</div></div>
+      <div class="stat"><div class="k">Target Block Time</div><div class="v">3.0s</div></div>
+      <div class="stat"><div class="k">Blocks Mined</div><div class="v" id="sBlocks">0</div></div>
+      <div class="stat"><div class="k">Finalized Height</div><div class="v" id="sFinal">#0</div></div>
+      <div class="stat"><div class="k">Chain Status</div><div class="v" id="sValid" style="color:var(--ok);">VALID</div></div>
+    </div>
+
+    <div class="grid">
+      <div class="panel">
+        <h3 style="margin-top:0;">Transaction / Stake Action</h3>
+        <label for="fromAddr">From</label>
+        <input id="fromAddr" value="0x742d...9a12" />
+        <label for="toAddr">To / Validator</label>
+        <input id="toAddr" value="VAL-NODE-02" />
+        <label for="txType">Type</label>
+        <select id="txType">
+          <option value="TRANSFER">MSTC Transfer</option>
+          <option value="DELEGATE_STAKE">Delegate Stake</option>
+          <option value="NODE_FRACTION">Node Fraction Attestation</option>
+        </select>
+        <label for="amount">Amount (MSTC)</label>
+        <input id="amount" type="number" step="0.1" value="25.0" />
+        <button class="go" onclick="produceBlock()">Propose &amp; Finalize Block</button>
+
+        <hr style="border-color:var(--border); margin:16px 0;" />
+        <h3 style="margin-top:0;">Network Controls</h3>
+        <button id="autoBtn" onclick="toggleAuto()">Start 3s Auto-Blocks</button>
+        <button onclick="verifyChain()">Verify Chain Integrity</button>
+        <button class="danger" onclick="resetSim()">Reset Chain</button>
+      </div>
+
+      <div class="panel">
+        <h3 style="margin-top:0;">Active Validator Set (PoSA Rotation)</h3>
+        <div class="validators" id="valBox"></div>
+        <h3 style="margin:6px 0 10px;">Blocks &amp; Finality Ledger</h3>
+        <div class="chain" id="chainBox"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const validators = [
+      { id: "VAL-NODE-01", stake: 12000, role: "Authority" },
+      { id: "VAL-NODE-02", stake: 9500, role: "Staked" },
+      { id: "VAL-NODE-03", stake: 8200, role: "Staked" },
+      { id: "VAL-NODE-04", stake: 6400, role: "Fractional" }
+    ];
+
+    let chain = [];
+    let turn = 0;
+    let timer = null;
+
+    async function sha256(str) {
+      const buf = new TextEncoder().encode(str);
+      const digest = await crypto.subtle.digest("SHA-256", buf);
+      return Array.from(new Uint8Array(digest)).map(b => b.toString(16).padStart(2, "0")).join("");
+    }
+
+    async function buildBlock(index, tx, prevHash, proposer) {
+      const time = new Date().toLocaleTimeString();
+      const votes = validators.map(v => v.id); // simulated BLS attestation set
+      const payload = `${index}|${time}|${proposer}|${JSON.stringify(tx)}|${prevHash}|${votes.join(",")}`;
+      const hash = await sha256(payload);
+      return { index, time, proposer, tx, votes, prevHash, hash, finalized: index === 0, valid: true };
+    }
+
+    function updateFinality() {
+      // Casper-style 2-consecutive-block finality illustration
+      const finHeight = Math.max(0, chain.length - 2);
+      chain.forEach((b, i) => { b.finalized = i <= finHeight; });
+      document.getElementById("sFinal").textContent = `#${finHeight}`;
+    }
+
+    async function initSim() {
+      const genesis = await buildBlock(
+        0,
+        { type: "GENESIS", from: "NETWORK", to: "MST-MAINNET", amount: "0 MSTC" },
+        "0".repeat(64),
+        "GENESIS"
+      );
+      chain = [genesis];
+      turn = 0;
+      updateFinality();
+      render();
+    }
+
+    async function produceBlock() {
+      const proposer = validators[turn % validators.length].id;
+      const tx = {
+        type: document.getElementById("txType").value,
+        from: document.getElementById("fromAddr").value.trim() || "0x0000",
+        to: document.getElementById("toAddr").value.trim() || proposer,
+        amount: `${parseFloat(document.getElementById("amount").value || "0").toFixed(2)} MSTC`
+      };
+      const prev = chain[chain.length - 1];
+      const block = await buildBlock(chain.length, tx, prev.hash, proposer);
+      chain.push(block);
+      turn += 1;
+      updateFinality();
+      await verifyChain();
+    }
+
+    async function verifyChain() {
+      let ok = true;
+      for (let i = 0; i < chain.length; i++) {
+        const b = chain[i];
+        const payload = `${b.index}|${b.time}|${b.proposer}|${JSON.stringify(b.tx)}|${b.prevHash}|${b.votes.join(",")}`;
+        const expected = await sha256(payload);
+        const prevOk = i === 0 ? true : (b.prevHash === chain[i - 1].hash && chain[i - 1].valid);
+        b.valid = (b.hash === expected) && prevOk;
+        if (!b.valid) ok = false;
+      }
+      const el = document.getElementById("sValid");
+      el.textContent = ok ? "VALID" : "TAMPERED";
+      el.style.color = ok ? "var(--ok)" : "var(--bad)";
+      render();
+    }
+
+    async function tamperTx(index, val) {
+      chain[index].tx.amount = val;
+      await verifyChain();
+    }
+
+    function toggleAuto() {
+      const btn = document.getElementById("autoBtn");
+      if (timer) {
+        clearInterval(timer);
+        timer = null;
+        btn.textContent = "Start 3s Auto-Blocks";
+        return;
+      }
+      btn.textContent = "Stop Auto-Blocks";
+      timer = setInterval(() => {
+        const amt = (parseFloat(document.getElementById("amount").value || "10") + 2.5).toFixed(1);
+        document.getElementById("amount").value = amt;
+        produceBlock();
+      }, 3000);
+    }
+
+    async function resetSim() {
+      if (timer) { clearInterval(timer); timer = null; document.getElementById("autoBtn").textContent = "Start 3s Auto-Blocks"; }
+      await initSim();
+    }
+
+    function render() {
+      document.getElementById("sBlocks").textContent = String(chain.length);
+      const activeId = validators[turn % validators.length].id;
+      document.getElementById("valBox").innerHTML = validators.map(v => `
+        <div class="val ${v.id === activeId ? "active" : ""}">
+          <strong>${v.id}</strong> (${v.role})<br/>
+          Stake: ${v.stake.toLocaleString()} MSTC<br/>
+          ${v.id === activeId ? '<span style="color:var(--accent);">Next Proposer</span>' : 'Attestor'}
+        </div>
+      `).join("");
+
+      document.getElementById("chainBox").innerHTML = [...chain].reverse().map(b => `
+        <div class="block ${b.valid ? "" : "bad"}">
+          <div class="top">
+            <span>Block #${b.index} · Proposer: ${b.proposer}</span>
+            <span class="tag ${b.valid ? "" : "bad"}">${!b.valid ? "TAMPERED" : (b.finalized ? "FINALIZED" : "JUSTIFIED")}</span>
+          </div>
+          <div>${b.tx.type}: ${b.tx.from} → ${b.tx.to} | Amount:
+            <input class="inline" type="text" value="${b.tx.amount}" onchange="tamperTx(${b.index}, this.value)" />
+          </div>
+          <div class="hash">Attestations: ${b.votes.length}/${validators.length} BLS votes · Time: ${b.time}</div>
+          <div class="hash">Prev: ${b.prevHash}</div>
+          <div class="hash">Hash: ${b.hash}</div>
+        </div>
+      `).join("");
+    }
+
+    initSim();
+  </script>
+</body>
+</html>
