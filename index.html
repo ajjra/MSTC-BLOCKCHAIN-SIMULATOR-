@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MST Blockchain Learning Lab &amp; 21-Node PoSA Simulator</title>
+  <style>
+    :root {
+      --bg: #070d1a;
+      --panel: #0f192e;
+      --card: #060a14;
+      --border: #22355a;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --ok: #22c55e;
+      --warn: #eab308;
+      --bad: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 14px;
+      font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    .wrap { max-width: 1400px; margin: 0 auto; }
+    h1 { margin: 0 0 6px; color: var(--accent); text-align: center; font-size: 24px; }
+    .note {
+      background: rgba(234, 179, 8, 0.12);
+      border: 1px solid var(--warn);
+      color: #fde68a;
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      text-align: center;
+      margin-bottom: 12px;
+    }
+    .stats, .sys-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .stat, .sys-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 11px;
+    }
+    .stat .k { font-size: 10px; color: var(--muted); text-transform: uppercase; }
+    .stat .v { font-size: 16px; font-weight: 700; color: var(--accent); margin-top: 2px; }
+    .sys-card { cursor: pointer; transition: border-color 0.15s; }
+    .sys-card:hover { border-color: var(--accent); }
+    .sys-card .name { font-size: 12px; font-weight: 700; }
+    .sys-card .meta { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--ok); margin-right: 5px; }
+    .grid { display: grid; grid-template-columns: 350px 1fr; gap: 14px; }
+    @media (max-width: 1000px) { .grid { grid-template-columns: 1fr; } }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+    .lab-box {
+      background: #091326;
+      border: 1px solid #2b4c7e;
+      border-radius: 8px;
+      padding: 10px 12px;
+      margin-top: 8px;
+      font-size: 12px;
+      line-height: 1.5;
+    }
+    .pipeline {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      margin-top: 8px;
+    }
+    .step {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 7px;
+      font-size: 11px;
+      text-align: center;
+    }
+    .step.done { border-color: var(--ok); color: #86efac; }
+    label { display: block; margin-top: 7px; font-size: 11px; color: var(--muted); }
+    input, select, button {
+      width: 100%;
+      padding: 7px 9px;
+      margin-top: 3px;
+      border-radius: 6px;
+      border: 1px solid #334155;
+      background: var(--card);
+      color: var(--text);
+      font-size: 12px;
+    }
+    button { border: none; font-weight: 600; cursor: pointer; background: #0284c7; }
+    button:hover { background: #0369a1; }
+    button.go { background: #16a34a; }
+    button.warn { background: #ca8a04; color: #070d1a; }
+    button.danger { background: #dc2626; }
+    .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; }
+    .nodes-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(162px, 1fr));
+      gap: 7px;
+      max-height: 270px;
+      overflow-y: auto;
+    }
+    .node {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 8px;
+      font-size: 11px;
+    }
+    .node.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+    .node.off { border-color: var(--bad); opacity: 0.7; }
+    .node button { margin-top: 5px; padding: 4px 6px; font-size: 10px; }
+    .tag { display: inline-block; padding: 1px 6px; border-radius: 999px; font-size: 10px; font-weight: 700; background: #14532d; color: #86efac; }
+    .tag.warn { background: #713f12; color: #fde047; }
+    .tag.bad { background: #7f1d1d; color: #fca5a5; }
+    .chain { display: flex; flex-direction: column; gap: 8px; max-height: 360px; overflow-y: auto; }
+    .block { background: var(--card); border: 2px solid var(--ok); border-radius: 8px; padding: 10px; font-size: 12px; cursor: pointer; }
+    .block.bad { border-color: var(--bad); background: #380808; }
+    .top { display: flex; justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--border); padding-bottom: 4px; margin-bottom: 5px; color: var(--accent); font-weight: 600; }
+    .hash { font-family: ui-monospace, monospace; font-size: 10px; color: var(--muted); word-break: break-all; margin-top: 2px; }
+    .inline { width: 92px; display: inline-block; padding: 2px 5px; margin: 0 2px; font-size: 11px; }
+    .log { font-family: ui-monospace, monospace; font-size: 11px; max-height: 115px; overflow-y: auto; background: var(--card); border: 1px solid var(--border); border-radius: 6px; padding: 7px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>MST Blockchain — Interactive Learning Lab (21-Node PoSA)</h1>
+    <div class="note">
+      Educational simulator for learning PoSA consensus, BLS finality, mempool, slashing, tamper recovery, and ecosystem modules. Optional RPC check runs read-only calls only.
+    </div>
+
+    <div class="stats">
+      <div class="stat"><div class="k">Consensus</div><div class="v">PoSA (21)</div></div>
+      <div class="stat"><div class="k">Active Nodes</div><div class="v" id="sNodes">21/21</div></div>
+      <div class="stat"><div class="k">Blocks</div><div class="v" id="sBlocks">0</div></div>
+      <div class="stat"><div class="k">Finalized</div><div class="v" id="sFinal">#0</div></div>
+      <div class="stat"><div class="k">Mempool</div><div class="v" id="sPool">0</div></div>
+      <div class="stat"><div class="k">Integrity</div><div class="v" id="sValid" style="color:var(--ok);">VALID</div></div>
+    </div>
+
+    <div class="panel">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+        <strong>Live Ecosystem Modules (Click any module to inspect)</strong>
+        <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+          <select id="rpcPreset" style="width:220px; margin:0;" onchange="syncRpcInput()">
+            <option value="https://mariorpc.mstblockchain.com">Mainnet RPC (4646) - mario</option>
+            <option value="https://craftrpc.mstblockchain.com">Mainnet RPC (4646) - craft</option>
+            <option value="https://testnetrpc.mstblockchain.com">Testnet RPC (4545)</option>
+          </select>
+          <input id="rpcUrl" value="https://mariorpc.mstblockchain.com" style="width:230px; margin:0;" />
+          <button onclick="probeRpc()" style="width:auto; margin:0; padding:6px 10px;">Read-Only RPC Check</button>
+          <span id="rpcInfo" style="font-size:11px; color:var(--muted);">Ready</span>
+        </div>
+      </div>
+      <div class="sys-grid" id="sysGrid"></div>
+    </div>
+
+    <div class="panel">
+      <strong>Guided Learning Lab — Step-by-Step Walkthrough</strong>
+      <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:8px;">
+        <select id="lessonSelect" style="max-width:340px; margin:0;" onchange="renderLesson()">
+          <option value="0">1. Genesis &amp; SHA-256 Hashing</option>
+          <option value="1">2. Mempool &amp; Transaction Lifecycle</option>
+          <option value="2">3. 21-Node PoSA Rotation &amp; Failover</option>
+          <option value="3">4. BLS Attestation, Justification &amp; Finality</option>
+          <option value="4">5. Downtime &amp; Slashing Mechanics</option>
+          <option value="5">6. Tamper Detection &amp; Recovery</option>
+          <option value="6">7. Mainnet/Testnet RPC Read-Only Verification</option>
+        </select>
+        <button onclick="runLessonDemo()" style="width:auto; margin:0; padding:7px 14px;" class="go">Run Guided Action</button>
+      </div>
+      <div class="lab-box" id="lessonBox"></div>
+
+      <div class="pipeline">
+        <div class="step" id="st1">1. TX in Mempool</div>
+        <div class="step" id="st2">2. Proposer Selected</div>
+        <div class="step" id="st3">3. BLS Votes (&ge;2/3+1)</div>
+        <div class="step" id="st4">4. Block Finalized</div>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div>
+        <div class="panel">
+          <strong>Create Transaction / Stake</strong>
+          <label for="txType">Type</label>
+          <select id="txType">
+            <option value="TRANSFER">MSTC Transfer</option>
+            <option value="DELEGATE_STAKE">Delegate Stake</option>
+            <option value="NODE_FRACTION">Node Fraction Attestation</option>
+            <option value="BRIDGEKEY_SWAP">BridgeKey Cross-Chain</option>
+            <option value="PROOFEASY_ANCHOR">ProofEasy Anchor</option>
+            <option value="CHAINPAY_SETTLE">ChainPay Settlement</option>
+            <option value="FORTUNX_RNG">FortunX RNG</option>
+            <option value="WASMIFY_CALL">WASMify Call</option>
+          </select>
+          <label for="fromAddr">From</label>
+          <input id="fromAddr" value="0x742d...9a12" />
+          <label for="toNode">Target Node (1-21)</label>
+          <select id="toNode"></select>
+          <label for="amount">Amount (MSTC)</label>
+          <input id="amount" type="number" step="0.5" value="25" />
+          <div class="btn-row">
+            <button onclick="queueTx()">Queue TX</button>
+            <button class="go" onclick="mineBlock()">Mine Block</button>
+          </div>
+        </div>
+
+        <div class="panel">
+          <strong>Controls</strong>
+          <div class="btn-row">
+            <button id="autoBtn" onclick="toggleAuto()">Auto 3s Blocks</button>
+            <button onclick="verifyChain()">Verify Chain</button>
+          </div>
+          <div class="btn-row">
+            <button class="warn" onclick="slashOffline()">Slash Downtime</button>
+            <button onclick="repairChain()">Recompute Hashes (Lab)</button>
+          </div>
+          <div class="btn-row">
+            <button onclick="exportJson()">Export JSON</button>
+            <button class="danger" onclick="resetSim()">Reset Lab</button>
+          </div>
+        </div>
+
+        <div class="panel">
+          <strong>Inspector (Click Module or Block)</strong>
+          <div class="lab-box" id="inspectorBox">Select any subsystem card or block to see how it works.</div>
+        </div>
+      </div>
+
+      <div>
+        <div class="panel">
+          <strong>21 Validator Nodes</strong>
+          <div class="nodes-grid" id="nodesGrid" style="margin-top:8px;"></div>
+        </div>
+
+        <div class="panel">
+          <strong>Blocks &amp; Finality Ledger (Edit amount to test tampering)</strong>
+          <div class="chain" id="chainBox" style="margin-top:8px;"></div>
+        </div>
+
+        <div class="panel">
+          <strong>Event Log</strong>
+          <div class="log" id="logBox"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const KEY = "mst_learn_lab_v1";
+    const LESSONS = [
+      {
+        title: "Genesis & SHA-256 Chaining",
+        ml: "ഓരോ ബ്ലോക്കിലും മുൻ ബ്ലോക്കിന്റെ ഹാഷ് (prevHash) ചേർത്തിരിക്കുന്നു. ഒരിടത്ത് മാറ്റം വന്നാൽ തുടർന്നുള്ള എല്ലാ ഹാഷുകളും മാറുന്നു.",
+        action: () => mineBlock()
+      },
+      {
+        title: "Mempool & Transaction Queue",
+        ml: "യൂസർ അയക്കുന്ന Transfer, Stake, BridgeKey, ProofEasy TX-കൾ ആദ്യം Mempool-ൽ കാത്തിരിക്കുന്നു; പിന്നീട് ബ്ലോക്കിൽ ഉൾപ്പെടുത്തുന്നു.",
+        action: () => { queueTx(); queueTx(); }
+      },
+      {
+        title: "21-Node PoSA Failover",
+        ml: "21 വാലിഡേറ്റർ നോഡുകളിൽ ഒന്ന് ഓഫ്‌ലൈൻ ആയാൽ (Downtime), അടുത്ത ഓൺലൈൻ നോഡിലേക്ക് പ്രൊപ്പോസർ റൊട്ടേഷൻ മാറുന്നു.",
+        action: () => { toggleNode("VAL-NODE-01"); mineBlock(); }
+      },
+      {
+        title: "BLS Attestation & Finality",
+        ml: "ക്വോറം വോട്ടുകൾ ലഭിക്കുമ്പോൾ ബ്ലോക്ക് Justified ആകുകയും തുടർന്നുള്ള ബ്ലോക്കുകൾ വരുമ്പോൾ Finalized ആകുകയും ചെയ്യുന്നു.",
+        action: () => { mineBlock(); mineBlock(); }
+      },
+      {
+        title: "Downtime & Slashing",
+        ml: "ഓഫ്‌ലൈൻ നോഡുകൾക്ക് സ്റ്റേക്കിൽ നിന്ന് 5% പെനാൽറ്റി (Slashing) ബാധകമാകുന്ന രീതി കാണാം.",
+        action: () => slashOffline()
+      },
+      {
+        title: "Tamper Detection & Lab Recovery",
+        ml: "ഏതെങ്കിലും ബ്ലോക്കിലെ amount മാറ്റി TAMPERED ആയ ശേഷം Recompute Hashes അമർത്തി വ്യത്യാസം മനസ്സിലാക്കാം.",
+        action: () => {
+          if (chain.length > 1) {
+            chain[chain.length - 1].txs[0].amount = 999999;
+            verifyChain();
+          } else {
+            mineBlock();
+          }
+        }
+      },
+      {
+        title: "RPC Read-Only Verification",
+        ml: "Mainnet (4646) / Testnet (4545) RPC URL-ൽ eth_chainId, eth_blockNumber റീഡ്-ഓൺലി പരിശോധന നടത്തുന്നു.",
+        action: () => probeRpc()
+      }
+    ];
+
+    const SYSTEMS = [
+      { id: "posa", name: "PoSA Consensus", role: "21-Node Cabinet", desc: "21 validators rotate block proposal every ~3s slot with stake-weighted ranking." },
+      { id: "bls", name: "BLS Finality", role: "Attestation Quorum", desc: "Aggregated validator votes move blocks from Justified to Finalized." },
+      { id: "mempool", name: "TX Mempool", role: "Pending Queue", desc: "Holds unconfirmed transfers, stakes, and contract calls before mining." },
+      { id: "explorer", name: "MST Scan", role: "Block Indexer", desc: "Tracks block height, hashes, receipts, and validator activity." },
+      { id: "bridgekey", name: "BridgeKey", role: "Wallet / Cross-Chain", desc: "Manages accounts and cross-chain asset routing in the ecosystem." },
+      { id: "saral", name: "SARAL", role: "Onboarding / SSO", desc: "Simplifies user entry and identity flows for dApps." },
+      { id: "wasmify", name: "WASMify", role: "Execution Bridge", desc: "Connects modular/WASM logic patterns with smart contract workflows." },
+      { id: "fortunx", name: "FortunX", role: "Verifiable RNG", desc: "Demonstrates commit-reveal randomness for fair draws." },
+      { id: "proofeasy", name: "ProofEasy", role: "Anchoring", desc: "Anchors document hashes onto the chain for integrity checks." },
+      { id: "chainpay", name: "ChainPay", role: "Settlement", desc: "Models low-fee payment settlement records on-ledger." }
+    ];
+
+    function makeNodes() {
+      return Array.from({ length: 21 }, (_, i) => ({
+        id: `VAL-NODE-${String(i + 1).padStart(2, "0")}`,
+        stake: 15000 - i * 350,
+        online: true,
+        slashed: 0,
+        blocks: 0
+      }));
+    }
+
+    let nodes = makeNodes(), mempool = [], chain = [], turn = 0, timer = null, logs = [], txCounter = 0;
+
+    function log(m) { logs.unshift(`[${new Date().toLocaleTimeString()}] ${m}`); logs = logs.slice(0, 60); }
+    function syncRpcInput() { document.getElementById("rpcUrl").value = document.getElementById("rpcPreset").value; }
+
+    async function sha256(str) {
+      const buf = new TextEncoder().encode(str);
+      const dig = await crypto.subtle.digest("SHA-256", buf);
+      return Array.from(new Uint8Array(dig)).map(b => b.toString(16).padStart(2, "0")).join("");
+    }
+
+    async function buildBlock(index, txs, prevHash, proposer, attestors) {
+      const time = new Date().toLocaleTimeString();
+      const payload = `${index}|${time}|${proposer}|${JSON.stringify(txs)}|${prevHash}|${attestors.join(",")}`;
+      const hash = await sha256(payload);
+      return { index, time, proposer, txs, attestors, prevHash, hash, finalized: index === 0, valid: true };
+    }
+
+    function updateFinality() {
+      const fin = Math.max(0, chain.length - 2);
+      chain.forEach((b, i) => { b.finalized = i <= fin; });
+      document.getElementById("sFinal").textContent = `#${fin}`;
+    }
+
+    function setPipeline(stage) {
+      [1, 2, 3, 4].forEach(n => document.getElementById("st" + n).classList.toggle("done", n <= stage));
+    }
+
+    function nextProposer() {
+      for (let i = 0; i < nodes.length; i++) {
+        const c = nodes[(turn + i) % nodes.length];
+        if (c.online) { turn = (turn + i + 1) % nodes.length; return c; }
+      }
+      return null;
+    }
+
+    function queueTx() {
+      txCounter += 1;
+      mempool.push({
+        id: `TX-${String(txCounter).padStart(4, "0")}`,
+        type: document.getElementById("txType").value,
+        from: document.getElementById("fromAddr").value.trim() || "0x0000",
+        to: document.getElementById("toNode").value,
+        amount: Math.max(0, parseFloat(document.getElementById("amount").value || "0"))
+      });
+      setPipeline(1);
+      log(`Queued TX #${txCounter} in mempool.`);
+      save(); render();
+    }
+
+    async function mineBlock() {
+      const proposer = nextProposer();
+      if (!proposer) { log("All 21 nodes offline."); render(); return; }
+      setPipeline(2);
+      const txs = mempool.length ? [...mempool] : [{ id: `HB-${chain.length}`, type: "EPOCH_HEARTBEAT", from: proposer.id, to: "CABINET_21", amount: 0 }];
+      mempool = [];
+      txs.forEach(tx => {
+        const t = nodes.find(n => n.id === tx.to);
+        if (t && (tx.type === "DELEGATE_STAKE" || tx.type === "NODE_FRACTION")) t.stake += tx.amount;
+      });
+      const attestors = nodes.filter(n => n.online).map(n => n.id);
+      setPipeline(3);
+      const prev = chain[chain.length - 1];
+      const block = await buildBlock(chain.length, txs, prev.hash, proposer.id, attestors);
+      proposer.blocks += 1;
+      chain.push(block);
+      updateFinality();
+      setPipeline(4);
+      await verifyChain();
+      log(`Block #${block.index} by ${proposer.id} (${attestors.length}/21 attestations).`);
+      save();
+    }
+
+    function toggleNode(id) {
+      const n = nodes.find(x => x.id === id);
+      if (!n) return;
+      n.online = !n.online;
+      log(`${id} -> ${n.online ? "ONLINE" : "OFFLINE"}`);
+      save(); render();
+    }
+
+    function slashOffline() {
+      const t = nodes.find(n => !n.online) || nodes[nodes.length - 1];
+      const pen = Math.min(t.stake, Math.round(t.stake * 0.05));
+      t.stake -= pen; t.slashed += pen;
+      log(`Slashed ${t.id} by ${pen} MSTC.`);
+      save(); render();
+    }
+
+    async function verifyChain() {
+      let ok = true;
+      for (let i = 0; i < chain.length; i++) {
+        const b = chain[i];
+        const payload = `${b.index}|${b.time}|${b.proposer}|${JSON.stringify(b.txs)}|${b.prevHash}|${b.attestors.join(",")}`;
+        const expected = await sha256(payload);
+        const prevOk = i === 0 ? true : (b.prevHash === chain[i - 1].hash && chain[i - 1].valid);
+        b.valid = (b.hash === expected) && prevOk;
+        if (!b.valid) ok = false;
+      }
+      const el = document.getElementById("sValid");
+      el.textContent = ok ? "VALID" : "TAMPERED";
+      el.style.color = ok ? "var(--ok)" : "var(--bad)";
+      render();
+    }
+
+    async function repairChain() {
+      for (let i = 0; i < chain.length; i++) {
+        const b = chain[i];
+        b.prevHash = i === 0 ? "0".repeat(64) : chain[i - 1].hash;
+        const payload = `${b.index}|${b.time}|${b.proposer}|${JSON.stringify(b.txs)}|${b.prevHash}|${b.attestors.join(",")}`;
+        b.hash = await sha256(payload);
+      }
+      updateFinality();
+      await verifyChain();
+      log("Recomputed hashes across chain (lab recovery).");
+      save();
+    }
+
+    async function tamperAmount(bIdx, tIdx, val) {
+      const num = parseFloat(val);
+      chain[bIdx].txs[tIdx].amount = Number.isNaN(num) ? val : num;
+      log(`Tampered Block #${bIdx} TX #${tIdx}.`);
+      await verifyChain();
+      save();
+    }
+
+    function toggleAuto() {
+      const btn = document.getElementById("autoBtn");
+      if (timer) { clearInterval(timer); timer = null; btn.textContent = "Auto 3s Blocks"; return; }
+      btn.textContent = "Stop Auto";
+      timer = setInterval(() => { if (Math.random() > 0.45) queueTx(); mineBlock(); }, 3000);
+    }
+
+    async function probeRpc() {
+      const url = document.getElementById("rpcUrl").value.trim();
+      const info = document.getElementById("rpcInfo");
+      info.textContent = "Checking...";
+      try {
+        const rpcCall = async (method) => {
+          const r = await fetch(url, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params: [] })
+          });
+          return (await r.json()).result;
+        };
+        const [chainHex, blockHex] = await Promise.all([rpcCall("eth_chainId"), rpcCall("eth_blockNumber")]);
+        const msg = `ChainID: ${parseInt(chainHex, 16)} | Block: ${parseInt(blockHex, 16)}`;
+        info.textContent = msg;
+        document.getElementById("inspectorBox").innerHTML = `<strong>RPC Read-Only OK</strong><br/>${url}<br/>${msg}`;
+        log(`RPC check OK: ${msg}`);
+      } catch (_) {
+        info.textContent = "CORS/Network blocked — Local Sim active";
+        document.getElementById("inspectorBox").innerHTML = `<strong>RPC Fallback</strong><br/>Browser blocked direct fetch to <code>${url}</code> (likely CORS). Local PoSA simulator remains active.`;
+      }
+    }
+
+    function inspectSystem(id) {
+      const s = SYSTEMS.find(x => x.id === id);
+      if (s) document.getElementById("inspectorBox").innerHTML = `<strong>${s.name}</strong> (${s.role})<br/>${s.desc}`;
+    }
+
+    function inspectBlock(index) {
+      const b = chain[index];
+      if (!b) return;
+      document.getElementById("inspectorBox").innerHTML =
+        `<strong>Block #${b.index}</strong> · ${b.valid ? "VALID" : "TAMPERED"}<br/>` +
+        `Proposer: ${b.proposer} · Finalized: ${b.finalized ? "Yes" : "No"}<br/>` +
+        `TX Count: ${b.txs.length} · BLS Votes: ${b.attestors.length}/21`;
+    }
+
+    function exportJson() {
+      const blob = new Blob([JSON.stringify({ nodes, mempool, chain, turn, txCounter }, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "mst-learning-lab.json";
+      a.click();
+    }
+
+    async function resetSim() {
+      if (timer) { clearInterval(timer); timer = null; document.getElementById("autoBtn").textContent = "Auto 3s Blocks"; }
+      localStorage.removeItem(KEY);
+      nodes = makeNodes(); mempool = []; turn = 0; logs = []; txCounter = 0;
+      const gen = await buildBlock(0, [{ id: "TX-0000", type: "GENESIS", from: "MST", to: "CABINET_21", amount: 0 }], "0".repeat(64), "GENESIS", nodes.map(n => n.id));
+      chain = [gen];
+      updateFinality();
+      setPipeline(0);
+      await verifyChain();
+      log("Reset learning lab.");
+      save();
+    }
+
+    function renderLesson() {
+      const l = LESSONS[Number(document.getElementById("lessonSelect").value)] || LESSONS[0];
+      document.getElementById("lessonBox").innerHTML = `<strong>${l.title}:</strong> ${l.ml}`;
+    }
+    function runLessonDemo() {
+      const l = LESSONS[Number(document.getElementById("lessonSelect").value)] || LESSONS[0];
+      l.action();
+    }
+
+    function save() { try { localStorage.setItem(KEY, JSON.stringify({ nodes, mempool, chain, turn, logs, txCounter })); } catch (_) {} }
+
+    function render() {
+      const online = nodes.filter(n => n.online).length;
+      const quorum = online >= Math.ceil((21 * 2) / 3) ? "QUORUM OK" : "LOW QUORUM";
+      document.getElementById("sNodes").textContent = `${online}/21`;
+      document.getElementById("sBlocks").textContent = String(chain.length);
+      document.getElementById("sPool").textContent = String(mempool.length);
+
+      document.getElementById("sysGrid").innerHTML = SYSTEMS.map(s => {
+        let m = s.role;
+        if (s.id === "mempool") m = `${mempool.length} pending`;
+        if (s.id === "explorer") m = `Height #${Math.max(0, chain.length - 1)}`;
+        if (s.id === "bls") m = quorum;
+        return `<div class="sys-card" onclick="inspectSystem('${s.id}')"><div class="name"><span class="dot"></span>${s.name}</div><div class="meta">${m}</div></div>`;
+      }).join("");
+
+      let nextId = null;
+      for (let i = 0; i < nodes.length; i++) { const c = nodes[(turn + i) % nodes.length]; if (c.online) { nextId = c.id; break; } }
+      document.getElementById("nodesGrid").innerHTML = nodes.map(n => `
+        <div class="node ${n.online ? (n.id === nextId ? "active" : "") : "off"}">
+          <strong>${n.id}</strong> <span class="tag ${n.online ? "" : "bad"}">${n.online ? "ON" : "OFF"}</span><br/>
+          Stake: ${n.stake.toLocaleString()} | Blk: ${n.blocks}<br/>
+          Slashed: ${n.slashed} ${n.id === nextId ? "· <b>NEXT</b>" : ""}
+          <button onclick="toggleNode('${n.id}')">${n.online ? "Downtime" : "Online"}</button>
+        </div>
+      `).join("");
+
+      document.getElementById("chainBox").innerHTML = [...chain].reverse().map(b => `
+        <div class="block ${b.valid ? "" : "bad"}" onclick="inspectBlock(${b.index})">
+          <div class="top">
+            <span>#${b.index} · ${b.proposer} · ${b.time}</span>
+            <span class="tag ${!b.valid ? "bad" : (b.finalized ? "" : "warn")}">${!b.valid ? "TAMPERED" : (b.finalized ? "FINALIZED" : "JUSTIFIED")}</span>
+          </div>
+          ${b.txs.map((t, i) => `<div><b>${t.id}</b> [${t.type}] ${t.from}→${t.to}: <input class="inline" value="${t.amount}" onclick="event.stopPropagation()" onchange="tamperAmount(${b.index},${i},this.value)"/></div>`).join("")}
+          <div class="hash">BLS: ${b.attestors.length}/21 · Prev: ${b.prevHash.slice(0, 16)}… · Hash: ${b.hash.slice(0, 16)}…</div>
+        </div>
+      `).join("");
+
+      document.getElementById("logBox").innerHTML = logs.map(l => `<div>${l}</div>`).join("");
+    }
+
+    async function init() {
+      const sel = document.getElementById("toNode");
+      sel.innerHTML = Array.from({ length: 21 }, (_, i) => {
+        const id = `VAL-NODE-${String(i + 1).padStart(2, "0")}`;
+        return `<option value="${id}">${id}</option>`;
+      }).join("");
+      renderLesson();
+      try {
+        const raw = localStorage.getItem(KEY);
+        if (raw) {
+          const d = JSON.parse(raw);
+          if (Array.isArray(d.chain) && d.chain.length) {
+            chain = d.chain; nodes = Array.isArray(d.nodes) && d.nodes.length === 21 ? d.nodes : makeNodes();
+            mempool = d.mempool || []; turn = d.turn || 0; logs = d.logs || []; txCounter = d.txCounter || 0;
+            updateFinality(); await verifyChain(); return;
+          }
+        }
+      } catch (_) {}
+      await resetSim();
+    }
+
+    init();
+  </script>
+</body>
+</html>
